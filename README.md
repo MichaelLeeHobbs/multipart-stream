@@ -1,13 +1,15 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
-  <img alt="multipart-stream: reads multipart/related responses part by part. Your code gets each part as it arrives, with timeouts, cancelling and size limits built in. In production, it has streamed tens of millions of parts of live DICOM medical imaging data (the maintainer, December 2026). Node and TypeScript library, MIT, Node 20.18 or later. An example from the Quickstart calls fetchAndHandleMultipart with an idle timeout, a total timeout and a parser that writes each part to a file. Its output shows the first file saved before the server sends the second, and the second before the third." src="docs/assets/banner-light.svg" width="100%">
+  <img alt="multipart-stream: reads multipart/related responses part by part. Your code gets each part as it arrives, with timeouts, cancelling and size limits built in. In production, it has streamed tens of millions of parts of live DICOM medical imaging data (the maintainer, December 2026). Node and TypeScript library, MIT, Node 20.18 or later. An example from the Quickstart calls fetchAndHandleMultipart with an idle timeout, a total timeout and a parser that writes each part to a file and returns the file's name. Its output shows the first file saved before the server sends the second, and the second before the third." src="docs/assets/banner-light.svg" width="100%">
 </picture>
 </p>
 
 An API sends you a hundred files in one response. Without a streaming parser, you load all of them into memory just to reach the first. multipart-stream hands you each part as it arrives, so you can save the first while the server is still sending the rest.
 
-`@ubercode/multipart-stream` is for Node and TypeScript developers calling an API that answers with one big `multipart/related` response. DICOMweb, the medical imaging API, is one: ask it for a study, and all the study's files come back in one response. You pass a URL and a function, and the function gets each part with its headers and a Node stream of its body.
+`@ubercode/multipart-stream` is for Node and TypeScript developers calling an API that answers with one big `multipart/related` response. On one machine, reading 100 MiB added 34 to 67 MiB of memory at peak, against 328 to 334 MiB when loaded whole ([Numbers](#numbers)).
+
+You pass a URL and a function, and the function gets each part with its headers and a Node stream of its body. DICOMweb, the medical imaging API, is one use: ask it for a study, and all the study's files come back in one response.
 
 [Numbers](#numbers) · [How it works](#how-it-works) · [Install](#install) · [Quickstart](#quickstart) · [API](#api) · [Error handling](#error-handling) · [Compatibility](#compatibility)
 
@@ -49,7 +51,7 @@ Or `pnpm add @ubercode/multipart-stream`, or `yarn add @ubercode/multipart-strea
 
 ## Quickstart
 
-This file runs on its own: it starts a small server that stands in for your API, then reads from it. Save it as `demo.mjs`:
+This file runs on its own. The call you would write comes first; the function under it is a small server that stands in for your API. Save it as `demo.mjs`:
 
 ```js
 import { writeFile } from 'node:fs/promises';
@@ -57,22 +59,9 @@ import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fetchAndHandleMultipart } from '@ubercode/multipart-stream';
 
-// A stand-in for your API: three files in one response, half a second apart.
-const server = createServer(async (req, res) => {
-  res.writeHead(200, { 'content-type': 'multipart/related; boundary=demo' });
-  res.write('--demo\r\n');
-  for (const n of [1, 2, 3]) {
-    console.log(`server: sending file ${n}`);
-    const end = n === 3 ? '--' : '';
-    res.write(`Content-Type: text/plain\r\n\r\nHello from file ${n}\r\n--demo${end}\r\n`);
-    await sleep(500);
-  }
-  res.end();
-});
-await new Promise((resolve) => server.listen(0, resolve));
+const server = await startDemoServer();
 const url = `http://localhost:${server.address().port}`;
 
-// The part you would write.
 const result = await fetchAndHandleMultipart(url, {
   idleTimeoutMs: 5_000,
   totalTimeoutMs: 30_000,
@@ -85,6 +74,23 @@ const result = await fetchAndHandleMultipart(url, {
 });
 console.log(result.parts);
 server.close();
+
+// Stands in for your API: three files in one response, half a second apart.
+async function startDemoServer() {
+  const demo = createServer(async (req, res) => {
+    res.writeHead(200, { 'content-type': 'multipart/related; boundary=demo' });
+    res.write('--demo\r\n');
+    for (const n of [1, 2, 3]) {
+      console.log(`server: sending file ${n}`);
+      const end = n === 3 ? '--' : '';
+      res.write(`Content-Type: text/plain\r\n\r\nHello from file ${n}\r\n--demo${end}\r\n`);
+      await sleep(500);
+    }
+    res.end();
+  });
+  await new Promise((resolve) => demo.listen(0, resolve));
+  return demo;
+}
 ```
 
 Run `node demo.mjs`. Each file is saved before the server sends the next:
@@ -258,14 +264,21 @@ Take the parts one at a time, as `for await` does. Calling `next()` again before
 
 ### Resource caps and security defaults
 
+The number of parts and the size of their headers are limited by default. The size of a part's body is not: set `maxPartBytes` whenever you don't control the server.
+
+<details>
+<summary>The four limits, with their defaults</summary>
+
 | Option | Default | What it limits |
 | --- | --- | --- |
-| `maxPartBytes` | no limit | The body of one part. Set it whenever you don't control the server. |
+| `maxPartBytes` | no limit | The body of one part. |
 | `maxParts` | 10,000 | The parts in one response. |
 | `maxHeadersPerPart` | 100 | The header lines of one part. |
 | `maxHeaderBytesPerPart` | 16,384 (16 KiB) | The header bytes of one part. |
 
-You can raise a limit but not turn it off: each takes a positive whole number. Going over one closes the connection, then rejects with the matching error below.
+You can raise a limit but not turn it off: each takes a positive whole number. Going over one closes the connection, then rejects with the matching error from [Error handling](#error-handling).
+
+</details>
 
 ## Error handling
 
@@ -281,18 +294,27 @@ Seven error classes cover what can go wrong while reading:
 | `MultipartHeadersTooLargeError` | A part went over `maxHeadersPerPart` or `maxHeaderBytesPerPart`. | `limit` (`'count'` or `'bytes'`), `partIndex`, `cap`, `observed` |
 | `MultipartTooManyPartsError` | The response has more than `maxParts` parts. | `maxParts`, `observed` |
 
-Bad options, a response that isn't `multipart/related`, a missing boundary and going over `maxBytes` throw a plain `Error` or `TypeError`. Errors from `fetch` and from your `parser` reach you unchanged, so a dropped connection is `fetch`'s own `TypeError: terminated`.
+A dropped connection isn't a `MultipartTruncatedError`: it is `fetch`'s own `TypeError: terminated`. Errors from `fetch` and from your `parser` reach you unchanged.
+
+<details>
+<summary>Other errors, unfinished bodies and the abort reason</summary>
+
+Bad options, a response that isn't `multipart/related`, a missing boundary and going over `maxBytes` throw a plain `Error` or `TypeError`.
 
 When a call fails, every body still being received fails with the same error, so code waiting on `streamToString(part.body)` rejects instead of hanging. Bodies that had fully arrived stay readable.
 
-`MultipartAbortError.reason` is exactly what you passed to `abort()`, or the `AbortError` Node supplies when you passed nothing. It never holds bytes from the server, so it is safe to log.
+`MultipartAbortError.reason` is exactly what you passed to `abort()`, or the `AbortError` Node supplies when you passed nothing. The library adds nothing from the server to it, so it is as safe to log as what you passed.
+
+</details>
 
 ### Cross-format `err.name` fallback
 
-If one process loads both the ESM and the CommonJS build, each has its own copy of the error classes, and `instanceof` can return `false` for an error from the other. This happens when, say, your app uses `import` and one of its dependencies uses `require`. Check `err.name` there: it is always the class name, even in minified code. Otherwise `instanceof` is enough.
+`instanceof` is enough unless one process loads both the ESM and the CommonJS build. There it can return `false`, so check `err.name` instead.
 
 <details>
-<summary>Telling the errors apart by name</summary>
+<summary>Why, and how to tell the errors apart by name</summary>
+
+Each build has its own copy of the error classes, so an error from one isn't an `instanceof` the other's class. This happens when, say, your app uses `import` and one of its dependencies uses `require`. `err.name` is always the class name, even in minified code.
 
 ```ts
 function classify(err: unknown): string {
@@ -316,11 +338,11 @@ function classify(err: unknown): string {
 
 ## Compatibility
 
-- **Node:** 20.18.0 or later, with the stabilized `Readable.fromWeb` backpressure fixes the library relies on. CI runs Node 20, 22 and 24 on Linux and Windows.
+- **Node:** 20.18.0 or later. CI runs Node 20, 22 and 24 on Linux and Windows.
 - **Modules:** ESM and CommonJS, with types for each. [`@arethetypeswrong/cli`](https://github.com/arethetypeswrong/arethetypeswrong.github.io) finds no problems in `node10`, `node16` (from either format) or `bundler` resolution.
 - **Dependencies:** one, `streamsearch` 1.1.0, which finds the boundaries. The rest of the parsing is in this package.
 - **Tree-shaking:** `sideEffects` is `false`.
-- **Browsers:** not supported, because the library uses `node:stream`. A bundler that emulates Node streams may work, but isn't tested.
+- **Browsers:** not supported, because the library uses `node:stream`.
 
 ## License
 
