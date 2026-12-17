@@ -325,7 +325,7 @@ Reference impl: `errors: Error[]` and `hadError: boolean` were a soft-fail patte
 
 ### 5.12 Why drop `name` from `StreamingMultipartPart`
 
-`name` was a DICOM-specific helper (defaulting `.dcm` extension). Per BRIEF "OUT of scope," DICOM-specific filename conventions stay in portal-ecia. Callers who want a filename derive it from `contentId` themselves (or use the internal `deriveNameFromContentId` if a future feature surfaces it intentionally).
+`name` was a DICOM-specific helper (defaulting `.dcm` extension). Per BRIEF "OUT of scope," DICOM-specific filename conventions stay in the caller's codebase. Callers who want a filename derive it from `contentId` themselves (or use the internal `deriveNameFromContentId` if a future feature surfaces it intentionally).
 
 ### 5.13 Why an ambient dicer shim instead of `@types/dicer`
 

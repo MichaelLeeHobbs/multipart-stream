@@ -4,7 +4,7 @@
 
 Reviewer scope: package shape, publish hygiene, semver/release discipline, type-export mechanics, repository hygiene, dependency policy, CI/CD expectations. Architecture and security findings are out of scope for this persona.
 
-Cross-checked against staged repo state at `C:\Users\mhobb\WebstormProjects\_published\multipart-stream\` (LICENSE absent, README absent, CHANGELOG absent, SECURITY.md absent, .github/ absent, src/index.ts is an 11-byte placeholder).
+Cross-checked against staged repo state (LICENSE absent, README absent, CHANGELOG absent, SECURITY.md absent, .github/ absent, src/index.ts is an 11-byte placeholder).
 
 ## Findings
 
