@@ -28,6 +28,6 @@
     "noEmit": false,
     "baseUrl": "."
   },
-  "include": ["src", "tests", "examples", "vitest.config.ts", "tsup.config.ts"],
+  "include": ["src", "tests", "examples", "bench", "vitest.config.ts", "tsup.config.ts"],
   "exclude": ["dist", "node_modules"]
 }

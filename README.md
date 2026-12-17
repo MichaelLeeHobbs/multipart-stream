@@ -27,7 +27,7 @@ Reading one 100 MiB response, 10 parts of 10 MiB each:
 
 The last row is the cost: when the server sends everything at once, streaming took longer in total.
 
-Measured on one machine on December 16, 2026: version 2.0.0 over localhost, Node 26.12.1 on Windows. Memory is resident memory over 6 runs; each time is over 3 runs.
+Measured on one machine on December 16, 2026: version 2.0.0 over localhost, Node 26.12.1 on Windows. Memory is resident memory over 6 runs; each time is over 3 runs. To measure it yourself, clone the repo and run `pnpm install`, then `pnpm bench` ([source](bench/run.ts)).
 
 ## How it works
 
