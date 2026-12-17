@@ -27,7 +27,6 @@ async function measure(mode: Mode, url: string): Promise<Reading> {
     throw new Error(`The ${mode} reader exited with ${String(code)} before it reported.`);
   });
   const [reading] = (await Promise.race([once(child, 'message'), exited])) as [Reading];
-  exited.catch(() => undefined);
   if (reading.bytes !== TOTAL_BYTES) throw new Error(`${mode} read ${reading.bytes} bytes.`);
   return reading;
 }
@@ -62,5 +61,5 @@ try {
   }
   process.stdout.write(`Node ${process.version} on ${process.platform}\n`);
 } finally {
-  server.disconnect();
+  if (server.connected) server.disconnect();
 }
