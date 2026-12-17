@@ -72,4 +72,4 @@ npm pack --dry-run   # verify publish surface (pnpm@10.0.0 pack has no --dry-run
 - Not a UI library — no React components, no progress bars
 - Not a retry-on-network-error library — caller wraps with their own retry
 
-The library was extracted from a reference implementation at `vns/portal/portal-ecia/src/libs/streamingMultipart.ts`. See `docs/spec/spec.md` for the full scope.
+The library was extracted from a private reference implementation. See `docs/spec/spec.md` for the full scope.

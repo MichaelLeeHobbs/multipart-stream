@@ -2,7 +2,7 @@
 
 ## Objective
 
-A focused TypeScript library that consumes `multipart/related` HTTP responses as a typed async-iterator of streaming parts, with production-grade idle/total timeout, `AbortSignal` propagation, progress reporting, and cleanup-safe resource hygiene under cancellation. The library exists because the actively-maintained `multipart/related` streaming-parser space on npm is empty as of 2026-05 (`@mjackson/multipart-parser` archived, `dicer` stale, others scoped to `multipart/form-data`), and is being extracted from a working production implementation at `vns/portal/portal-ecia/src/libs/streamingMultipart.ts` — but **not** as a copy job. This is a battle-tested library: tests must rigorously prove correctness AND resource-leak hygiene.
+A focused TypeScript library that consumes `multipart/related` HTTP responses as a typed async-iterator of streaming parts, with production-grade idle/total timeout, `AbortSignal` propagation, progress reporting, and cleanup-safe resource hygiene under cancellation. The library exists because the actively-maintained `multipart/related` streaming-parser space on npm is empty as of 2026-05 (`@mjackson/multipart-parser` archived, `dicer` stale, others scoped to `multipart/form-data`), and is being extracted from a working private production implementation — but **not** as a copy job. This is a battle-tested library: tests must rigorously prove correctness AND resource-leak hygiene.
 
 ## User Stories
 
@@ -168,7 +168,7 @@ A focused TypeScript library that consumes `multipart/related` HTTP responses as
 - ~~Web-streams-only mode~~ — we accept `Response` (Web stream → Node Readable internally) and Node `Readable` directly. No "everything is Web Streams" rewrite.
 - ~~React/UI components for progress bars~~ — out of library scope; caller drives UI from `onProgress`.
 - ~~Built-in retry-on-network-error logic~~ — caller wraps `fetchAndHandleMultipart` with their own retry policy.
-- ~~DICOM-specific parsers / `xml2js` / `.dcm` filename defaulting~~ — domain-specific; stays in the portal-ecia codebase.
+- ~~DICOM-specific parsers / `xml2js` / `.dcm` filename defaulting~~ — domain-specific; stays in the caller's codebase.
 - ~~Browser support~~ — uses `node:stream`; browser polyfilling is not promised. ESM/CJS dual-emit is for Node module-format compatibility, not browser.
 - ~~Submodule exports~~ — single entry only. No `@ubercode/multipart-stream/utils` or similar — keeps publish surface tiny.
 - ~~Dicer fork / replacement~~ — keep `dicer@0.3.1`. If dicer breaks in the future, we'll fork-and-absorb then; out of v1 scope.
